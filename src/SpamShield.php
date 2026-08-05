@@ -38,7 +38,7 @@ class SpamShield {
 	 * @param Store $store
 	 * @param LoggerInterface|null $logger
 	 */
-	public function __construct(array $strategies, Store $store, LoggerInterface $logger = null) {
+	public function __construct(array $strategies, Store $store, ?LoggerInterface $logger = null) {
 		$this->strategies = new Collection($strategies);
 		$this->store = $store;
 		$this->logger = $logger;
@@ -161,7 +161,7 @@ class SpamShield {
 	 * @param AbstractStrategy|null $strategy
 	 * @return void
 	 */
-	private function logAttempt(Request $request, AbstractStrategy $strategy = null): void {
+	private function logAttempt(Request $request, ?AbstractStrategy $strategy = null): void {
 
 		if (null !== $cacheKey = self::buildStoreKey($request)) {
 			$attempts = (int)$this->store->get($cacheKey);
