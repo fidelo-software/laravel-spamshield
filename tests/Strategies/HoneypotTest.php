@@ -67,3 +67,16 @@ test('Honeypot - Overwrite attr pool', function () {
 
 	$this->assertEmpty(array_diff($attr, $matches[2]));
 });
+
+test('Honeypot limits selection to distinct names and escapes attributes', function () {
+	$strategy = new \FideloSoftware\Spam\Strategies\HoneypotStrategy(5, [3 => 'fax', 7 => 'fax', 9 => 'a"b']);
+	$html = $strategy->html($this->form);
+
+	expect(substr_count($html, '<input '))->toBe(2)
+		->and($html)->toContain('name="fax"', 'name="a&quot;b"')->not->toContain('autofocus');
+});
+
+test('Honeypot detects a submitted zero when enabled', function () {
+	$strategy = new \FideloSoftware\Spam\Strategies\HoneypotStrategy(1, ['fax'], detectZero: true);
+	expect($strategy->detect($this->form, new \Illuminate\Http\Request(['fax' => '0'])))->toBeTrue();
+});

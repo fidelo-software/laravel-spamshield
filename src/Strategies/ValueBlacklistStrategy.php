@@ -13,51 +13,47 @@ use Illuminate\Http\Request;
 class ValueBlacklistStrategy extends AbstractStrategy {
 
 	private $blacklist = [];
+	private bool $strict = false;
 
 
 	/**
 	 * e.g.:
 	 * $blacklist => [
-	 * 		'name' => ['firstname' => 'John', 'lastname' => 'Doe'],
+	 * 		'name' => ['John', 'Doe'],
 	 * 		'firstname' => 'John'
 	 * ]
 	 *
 	 * @param array $blacklist
 	 */
-	public function __construct(array $blacklist) {
+	public function __construct(array $blacklist, bool $strict = false) {
 		$this->blacklist = $blacklist;
+		$this->strict = $strict;
 	}
 
 	public function detect(Form $form, Request $request): bool {
 
 		$values = $form->getFieldValues();
 
-		$checkValue = function ($formField, $forbiddenValue) use ($values) {
-			$value = $values[$formField] ?? '';
-			if (is_string($value) && $value == $forbiddenValue) {
-				return true;
-			}
-			return false;
-		};
-
+		$this->log = [];
 		$matches = 0;
-		foreach($this->blacklist as $formField => $forbiddenValue) {
-
-			$checked = [];
-			if (is_array($forbiddenValue)) {
-				foreach ($forbiddenValue as $innerForbiddenValue) {
-					$checked[] = $checkValue($formField, $innerForbiddenValue);
-				}
-			} else {
-				$checked[] = $checkValue($formField, $forbiddenValue);
+		foreach ($this->blacklist as $field => $forbidden) {
+			$value = $values[$field] ?? ($this->strict ? null : '');
+			if (!is_string($value)) {
+				continue;
 			}
 
-			if (in_array(true, $checked)) {
-				$matches++;
+			foreach (is_array($forbidden) ? $forbidden : [$forbidden] as $candidate) {
+				$matchesValue = $this->strict
+					? is_scalar($candidate) && $value === (string) $candidate
+					: $value == $candidate;
+				if ($matchesValue) {
+					$matches++;
+					break;
+				}
 			}
 		}
 
-		if($matches > 0) {
+		if ($matches > 0) {
 			$this->info(['matches' => $matches]);
 			return true;
 		}

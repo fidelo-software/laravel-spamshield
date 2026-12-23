@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 class HoneypotStrategy extends AbstractStrategy {
 
 	private $numberOfFields;
+	private bool $detectZero = false;
 
 	private $attrPool = [
 		'contact_me_by_fax', 'additional_information_about_me', 'my_detail_number', 'information_field',
@@ -21,10 +22,11 @@ class HoneypotStrategy extends AbstractStrategy {
 		// to be continued
 	];
 
-	public function __construct(int $numberOfFields = 3, array $attrPool = []) {
-		$this->numberOfFields = $numberOfFields;
+	public function __construct(int $numberOfFields = 3, array $attrPool = [], bool $detectZero = false) {
+		$this->detectZero = $detectZero;
+		$this->numberOfFields = max(0, $numberOfFields);
 		if (!empty($attrPool)) {
-			$this->attrPool = $attrPool;
+			$this->attrPool = array_values(array_unique($attrPool));
 		}
 	}
 
@@ -39,11 +41,12 @@ class HoneypotStrategy extends AbstractStrategy {
 		$html = '';
 		// Include defined number of fields as input fields.
 		foreach($fieldNames as $nameAttr) {
+			$escapedName = htmlspecialchars($nameAttr, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 			$html .= sprintf('
 				<div class="">
 					<label for="%s">This part isn’t meant for you. Just sk<!-- nope -->ip it.</label>
-					<input type="text" name="%s" id="%s" value="" tabindex="-1" autocapitalize="off" autocomplete="off" autocorrect="off" autofocus="" role="combobox" spellcheck="false" aria-hidden="true" placeholder="Please enter" />
-				</div>', $nameAttr, $nameAttr, $nameAttr);
+					<input type="text" name="%s" id="%s" value="" tabindex="-1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-hidden="true" placeholder="Please enter" />
+				</div>', $escapedName, $escapedName, $escapedName);
 		}
 
 		return $html;
@@ -51,10 +54,12 @@ class HoneypotStrategy extends AbstractStrategy {
 
 	public function detect(Form $form, Request $request): bool {
 
+		$this->log = [];
 		// Check if one of the hidden input fields is filled with value so that we can assume it was filled by bot.
 		$found = (new Collection($this->attrPool))
 			->first(function($nameAttr) use ($request) {
-				return ($request->exists($nameAttr) && !empty($request->input($nameAttr)));
+				$value = $request->input($nameAttr);
+				return !empty($value) || ($this->detectZero && ($value === '0' || $value === 0));
 			});
 
 		if($found !== null) {
@@ -74,17 +79,14 @@ class HoneypotStrategy extends AbstractStrategy {
 	 */
 	private function generateRandomAttrArray(int $count): array {
 
-		$fieldNames = [];
-
-		for($i = 1; $i <= $count; ++$i) {
-			do {
-				$index = random_int(0, (count($this->attrPool) - 1));
-			} while (in_array($this->attrPool[$index], $fieldNames));
-
-			$fieldNames[] = $this->attrPool[$index];
+		$pool = array_values(array_unique($this->attrPool));
+		$limit = min(max(0, $count), count($pool));
+		for ($i = 0; $i < $limit; ++$i) {
+			$index = random_int($i, count($pool) - 1);
+			[$pool[$i], $pool[$index]] = [$pool[$index], $pool[$i]];
 		}
 
-		return $fieldNames;
+		return array_slice($pool, 0, $limit);
 	}
 
 }

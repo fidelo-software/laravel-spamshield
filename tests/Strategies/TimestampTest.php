@@ -23,14 +23,12 @@ test('Timestamp - Detect true', function () {
 
 test('Timestamp - Detect false', function () {
 	$seconds = 1;
-	$begin = time();
+	$begin = time() - $seconds;
 
 	$store = Mockery::mock(\Illuminate\Contracts\Cache\Store::class);
 	$store->shouldReceive('get')->atLeast()->once()->andReturn($begin);
 
 	$strategy = new \FideloSoftware\Spam\Strategies\TimestampStrategy($store, $seconds);
-
-	sleep($seconds);
 
 	$detected = $strategy->detect($this->form, $this->request);
 

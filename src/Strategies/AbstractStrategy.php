@@ -2,10 +2,14 @@
 
 namespace FideloSoftware\Spam\Strategies;
 
-use Illuminate\Http\Request;
+use FideloSoftware\Spam\Contracts\CleansUp;
 use FideloSoftware\Spam\Contracts\Form;
+use FideloSoftware\Spam\Contracts\InitializesForm;
+use FideloSoftware\Spam\Contracts\RendersHtml;
+use FideloSoftware\Spam\Contracts\Strategy;
+use Illuminate\Http\Request;
 
-abstract class AbstractStrategy {
+abstract class AbstractStrategy implements Strategy, CleansUp, InitializesForm, RendersHtml {
 
 	/**
 	 * @var array

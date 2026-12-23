@@ -15,22 +15,25 @@ class LinkStrategy extends AbstractStrategy {
 	private $numberOfLinksAllowed;
 
 	private $fieldNames;
+	private bool $caseInsensitive = false;
 
-	public function __construct(int $numberOfLinksAllowed = 0, array $fieldNames = []) {
+	public function __construct(int $numberOfLinksAllowed = 0, array $fieldNames = [], bool $caseInsensitive = false) {
 
 		$this->numberOfLinksAllowed = $numberOfLinksAllowed;
 		$this->fieldNames = $fieldNames;
+		$this->caseInsensitive = $caseInsensitive;
 	}
 
 	public function detect(Form $form, Request $request): bool {
 
+		$this->log = [];
 		$values = $form->getFieldValues();
 
-		if (!in_array('*', $this->fieldNames)) {
+		if (!in_array('*', $this->fieldNames, true)) {
 			$values = array_intersect_key($values, array_flip($this->fieldNames));
 		}
 
-        $log = [];
+		$log = [];
 		foreach ($values as $field => $value) {
 			// Allow links in URL name attributes
 			if (!is_string($value) || strpos($field, 'url') !== false) {
@@ -38,16 +41,12 @@ class LinkStrategy extends AbstractStrategy {
 			}
 
 			// Find links in value
-			preg_match_all('@http://|https://|ftp://@', $value, $result);
-
-			if (isset($result[0])) {
-                $log[$field] = count($result[0]);
-			}
+			$log[$field] = preg_match_all($this->caseInsensitive ? '@(?:https?|ftp)://@i' : '@(?:https?|ftp)://@', $value);
 		}
 
-        $linkCount = array_sum($log);
+		$linkCount = array_sum($log);
 
-		if($linkCount > $this->numberOfLinksAllowed) {
+		if ($linkCount > $this->numberOfLinksAllowed) {
 			// Maximum number of allowed links exceeded
 			$this->info($log);
 			return true;
